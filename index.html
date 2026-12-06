@@ -222,10 +222,17 @@
   .recipe-grid{display:block}.recipe-card{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:17px 2px;background:transparent}.recipe-card-copy>span{font-size:14px}
   .hero-photo{width:100%;max-height:250px;object-fit:cover;border-radius:20px}.section-label,.recipe-method h3{font:500 20px Fraunces,serif;color:var(--green);letter-spacing:0;text-transform:none}
   .s-check{width:26px;height:26px}.s-item{min-height:55px}.sources{font-variant-numeric:tabular-nums}
-  .method-list{margin:0;padding:0;list-style:none;counter-reset:method}.method-list li{counter-increment:method;display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding:19px 0;border-bottom:1px solid var(--line)}
-  .method-list li:before{content:counter(method);font:20px Fraunces,serif;color:var(--green)}
-  .method-list li p{margin:0;font-size:18px;line-height:1.55;white-space:pre-line}.method-list .textbtn{font-size:13px;color:var(--muted)}.nav{background:var(--card)}.tab.active .pill{background:var(--green-soft);color:var(--green)}
+  .method-list{margin:0;padding:0;list-style:none;counter-reset:method}.method-list li{counter-increment:method;display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .method-list li:before{content:counter(method);font:16px Fraunces,serif;color:var(--green)}
+  .method-list li p{margin:0;font-size:15px;line-height:1.45;white-space:pre-line}.method-list .textbtn{font-size:13px;color:var(--muted)}.nav{background:var(--card)}.tab.active .pill{background:var(--green-soft);color:var(--green)}
   @media(max-height:700px){.wordmark{display:none}.week-sheet .day{min-height:48px;padding-block:10px}}
+  .method-tools{position:sticky;top:0;z-index:3;background:var(--paper);border-bottom:1px solid var(--line)}
+  .method-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;padding:4px 0}
+  .method-toolbar h3{margin:0}
+  .ingredient-toggle{font:600 13px "Hanken Grotesk",sans-serif;color:var(--green);background:var(--green-soft);border:0;border-radius:12px;padding:8px 10px;min-height:44px;cursor:pointer}
+  .method-ingredients{list-style:none;padding:0 12px;margin:0 0 8px;background:var(--card);border-radius:12px;max-height:min(28vh,240px);overflow-y:auto;overscroll-behavior:contain}
+  .method-ingredients li{padding:7px 0;font-size:14px}.method-ingredients li+li{border-top:1px solid var(--line)}
+  .method-list li{scroll-margin-top:60px}.method-list .textbtn{padding:0 3px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -657,12 +664,26 @@ function editRecipe(set,id,patch){
 }
 function RecipeMethod({recipe,factor=1,save}){
   const [editing,edit]=useState(null);
+  const [showIngredients,setShowIngredients]=useState(false);
   const [draft,write]=useState("");
   const steps=recipe.steps||[];
   const source=/^https?:\/\//i.test(recipe.sourceUrl||"") || recipe.sourceText;
   return <section className="stack recipe-method">
-    {steps.length>0 && <><h3>Fremgangsmåde</h3><ol className="method-list">
-      {steps.map((step,n)=><li key={n}><div>{editing===n?<><label>Trin i grundopskriften<textarea className="field" rows="5" value={draft} onChange={e=>write(e.target.value)}/></label><div className="controls"><button className="btn sm" onClick={()=>edit(null)}>Annullér</button><button className="btn primary sm" disabled={!draft.trim()} onClick={()=>{save({steps:steps.map((v,k)=>k===n?draft.trim():v)});edit(null);}}>Gem trin</button></div></>:<><p>{stepText(step,factor)}</p><button className="textbtn" onClick={()=>{edit(n);write(step);}}>Ret trin</button></>}</div></li>)}
+    {steps.length>0 && <>
+      <div className="method-tools">
+        <div className="method-toolbar">
+          <h3>Fremgangsmåde</h3>
+          {recipe.ingredients.length>0 && <button className="ingredient-toggle" aria-expanded={showIngredients} aria-controls="method-ingredients" onClick={()=>setShowIngredients(open=>!open)}>{showIngredients?"Skjul ingredienser":"Vis ingredienser"}</button>}
+        </div>
+        {recipe.ingredients.length>0 && <ul id="method-ingredients" className="method-ingredients" hidden={!showIngredients}>
+          {recipe.ingredients.map((ingredient,n)=><li key={n}>
+            {ingredient.amount && <strong>{scaled(ingredient.amount,factor)} </strong>}{ingredient.name}
+            {ingredient.preparation && <span className="ingredient-detail">{ingredient.preparation}</span>}
+          </li>)}
+        </ul>}
+      </div>
+      <ol className="method-list">
+      {steps.map((step,n)=><li key={n}><div>{editing===n?<><label>Trin i grundopskriften<textarea className="field" rows="5" value={draft} onChange={e=>write(e.target.value)}/></label><div className="controls"><button className="btn sm" onClick={()=>edit(null)}>Annullér</button><button className="btn primary sm" disabled={!draft.trim()} onClick={()=>{save({steps:steps.map((v,k)=>k===n?draft.trim():v)});edit(null);}}>Gem trin</button></div></>:<p>{stepText(step,factor)}{" "}<button className="textbtn" aria-label={"Ret trin "+(n+1)} onClick={()=>{edit(n);write(step);}}>Ret trin</button></p>}</div></li>)}
     </ol></>}
     {source && <details><summary>Original opskrift</summary>{recipe.sourceText?<p style={{whiteSpace:"pre-wrap"}}>{recipe.sourceText}</p>:<a href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer">Åbn originalen</a>}</details>}
     <label>Egne noter<textarea className="field" rows="2" value={recipe.note||""} onChange={e=>save({note:e.target.value})}/></label>
