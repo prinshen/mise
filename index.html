@@ -207,20 +207,20 @@
   .filters{flex-wrap:wrap;margin:12px 0}.filters button,.portion button{font:inherit;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 12px;color:var(--ink)}.filters button[aria-pressed=true]{background:var(--green);color:white}
   .portion{white-space:nowrap}.cookstep{padding:20px}.cookstep p{font-size:20px;line-height:1.55}.cooknote{border-left:3px solid var(--green);padding-left:12px}
   .textbtn{border:0;background:transparent;color:var(--green);font:inherit;text-decoration:underline;padding:8px 0;cursor:pointer}
-  summary{cursor:pointer}.cookview details,.management details{padding:14px;background:var(--card);border-radius:14px}.pickday{display:block;padding:9px}
+  summary{cursor:pointer}.recipe-method details,.management details{padding:14px;background:var(--card);border-radius:14px}.pickday{display:block;padding:9px}
   .management{margin:24px 0}.recipe-grid{grid-template-columns:1fr}.recipe-card{padding:12px 16px}.sources{max-width:48%}
-  .nav .tab{min-height:44px}.cookview textarea{margin-top:7px}.recipe-text{max-height:55dvh}
+  .nav .tab{min-height:44px}.recipe-method textarea{margin-top:7px}.recipe-text{max-height:55dvh}
   :root{--paper:#f8f5ee;--card:#fffefa;--ink:#302f27;--muted:#6e6b5e;--green:#49593d;--green-soft:#e4e9d9;--line:#dfdcd1;--shadow:none}
   .header{flex-wrap:wrap;gap:12px;padding:calc(env(safe-area-inset-top) + 18px) 24px 12px}
   .wordmark{display:block;width:100%;font:21px Fraunces,serif;color:var(--green);margin-bottom:6px}
-  .h-title,.library-title h2,.cookview h2{font:500 clamp(32px,8vw,42px)/1.12 Fraunces,serif;letter-spacing:-.04em}
+  .h-title,.library-title h2{font:500 clamp(32px,8vw,42px)/1.12 Fraunces,serif;letter-spacing:-.04em}
   .content{padding:8px 24px 32px}.week-range{margin:0 0 24px;color:var(--muted)}
   .week-sheet{background:var(--card);border-radius:22px;padding:0 14px;overflow:hidden}
   .week-sheet .day{display:grid;grid-template-columns:66px 1fr;gap:8px;align-items:center;margin:0;padding:16px 2px;min-height:64px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink)}
   .week-sheet .day:last-child{border:0}.week-date{font:14px "Hanken Grotesk",sans-serif;color:var(--muted)}.today .week-date{color:#a74c33;font-weight:700}.today .week-date:before{content:"";display:inline-block;width:5px;height:5px;border-radius:100%;background:currentColor;margin-right:3px}
   .meal-name,.recipe-card strong{font:500 20px/1.28 Fraunces,serif;overflow-wrap:anywhere}.day:not(.cooking) .meal-name{color:var(--muted)}
   .recipe-grid{display:block}.recipe-card{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:17px 2px;background:transparent}.recipe-card-copy>span{font-size:14px}
-  .hero-photo{width:100%;max-height:250px;object-fit:cover;border-radius:20px}.section-label,.cookview h3{font:500 20px Fraunces,serif;color:var(--green);letter-spacing:0;text-transform:none}
+  .hero-photo{width:100%;max-height:250px;object-fit:cover;border-radius:20px}.section-label,.recipe-method h3{font:500 20px Fraunces,serif;color:var(--green);letter-spacing:0;text-transform:none}
   .s-check{width:26px;height:26px}.s-item{min-height:55px}.sources{font-variant-numeric:tabular-nums}
   .method-list{margin:0;padding:0;list-style:none;counter-reset:method}.method-list li{counter-increment:method;display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding:19px 0;border-bottom:1px solid var(--line)}
   .method-list li:before{content:counter(method);font:20px Fraunces,serif;color:var(--green)}
@@ -655,23 +655,12 @@ function editRecipe(set,id,patch){
     return {...s,recipes:s.recipes.map(update),days:Object.fromEntries(Object.entries(s.days).map(([k,d])=>[k,{...d,recipe:update(d.recipe)}]))};
   });
 }
-function Cook({recipe,factor=1,onClose,save}){
+function RecipeMethod({recipe,factor=1,save}){
   const [editing,edit]=useState(null);
   const [draft,write]=useState("");
   const steps=recipe.steps||[];
-  useEffect(()=>{
-    let active=true,lock;
-    async function acquire(){
-      if(document.hidden || !navigator.wakeLock)return;
-      try{const next=await navigator.wakeLock.request("screen");if(active)lock=next;else await next.release();}catch{}
-    }
-    acquire();document.addEventListener("visibilitychange",acquire);
-    return ()=>{active=false;document.removeEventListener("visibilitychange",acquire);lock?.release().catch(()=>{});};
-  },[]);
   const source=/^https?:\/\//i.test(recipe.sourceUrl||"") || recipe.sourceText;
-  return <section className="stack cookview"><button className="btn sm" onClick={onClose}><IcBack/> Tilbage</button><h2>{recipe.title||"Opskrift"}</h2>
-    <details><summary>Ingredienser</summary>{recipe.ingredients.map((i,n)=><p key={n}>{scaled(i.amount,factor)} {i.name} {i.preparation}</p>)}</details>
-    {recipe.note && <p className="cooknote">{recipe.note}</p>}
+  return <section className="stack recipe-method">
     {steps.length>0 && <><h3>Fremgangsmåde</h3><ol className="method-list">
       {steps.map((step,n)=><li key={n}><div>{editing===n?<><label>Trin i grundopskriften<textarea className="field" rows="5" value={draft} onChange={e=>write(e.target.value)}/></label><div className="controls"><button className="btn sm" onClick={()=>edit(null)}>Annullér</button><button className="btn primary sm" disabled={!draft.trim()} onClick={()=>{save({steps:steps.map((v,k)=>k===n?draft.trim():v)});edit(null);}}>Gem trin</button></div></>:<><p>{stepText(step,factor)}</p><button className="textbtn" onClick={()=>{edit(n);write(step);}}>Ret trin</button></>}</div></li>)}
     </ol></>}
@@ -702,7 +691,7 @@ function Week({state, set, onOpen}){
         const day = state.days[d.key]; const r = day.recipe;
         const date=new Date(start); date.setDate(start.getDate()+DAYS.indexOf(d));
         let cls="day"+(date.toDateString()===new Date().toDateString()?" today":""), meta="Tilføj måltid", set=false;
-        if(day.status==="cooking"){ cls+=" cooking"; meta = r ? (r.title||"Opskrift tilføjet") : "Lav mad — tilføj en opskrift"; set=!!r; }
+        if(day.status==="cooking"){ cls+=" cooking"; meta = r ? (r.title||"Opskrift tilføjet") : "Tilføj en opskrift"; set=!!r; }
         else if(day.status==="leftovers"){ cls+=" leftovers"; meta=leftovers(state,d.key); set=true; }
         else if(day.status==="out"){ cls+=" out"; meta="Ude at spise"; set=true; }
         return (
@@ -721,7 +710,6 @@ function Week({state, set, onOpen}){
 function DayDetail({state, set, dayKey, flash}){
   const day = state.days[dayKey];
   const recipe = day.recipe;
-  const [cooking,cook]=useState(false);
   const library=state.recipes.find(r=>r.id===recipe?.id) || recipe;
   const [mode, setMode] = useState(null);
   const [url, setUrl] = useState("");
@@ -771,7 +759,6 @@ function DayDetail({state, set, dayKey, flash}){
     finally { setBusy(false); setBusyMsg(""); }
   };
 
-  if(cooking && recipe) return <Cook recipe={library} factor={portionFactor(day)} onClose={()=>cook(false)} save={patch=>editRecipe(set,recipe.id,patch)}/>;
   const removeIng = (i)=> setDay({recipe:{...recipe, ingredients:recipe.ingredients.filter((_,idx)=>idx!==i)}});
   const addIng = ()=>{
     const nm = newIng.trim(); if(!nm) return;
@@ -788,7 +775,7 @@ function DayDetail({state, set, dayKey, flash}){
   return (
     <div className="fade">
       <div className="seg">
-        <button className={"cook"+(day.status==="cooking"?" on cook":"")} onClick={()=>setStatus("cooking")}>Lav mad</button>
+        <button className={"cook"+(day.status==="cooking"?" on cook":"")} onClick={()=>setStatus("cooking")}>Opskrift</button>
         <button className={"left"+(day.status==="leftovers"?" on left":"")} onClick={()=>setStatus("leftovers")}>Rester</button>
         <button className={"outt"+(day.status==="out"?" on outt":"")} onClick={()=>setStatus("out")}>Ude at spise</button>
       </div>
@@ -812,7 +799,7 @@ function DayDetail({state, set, dayKey, flash}){
                 </div>
               </div>
 
-              <div className="controls"><button className="btn primary" onClick={()=>cook(true)}>Lav mad</button><Portions day={day} change={portions=>setDay({portions})}/></div>
+              <div className="controls"><Portions day={day} change={portions=>setDay({portions})}/></div>
               <p className="hint archive-note"><IcBook width="16" height="16"/> Gemt i Opskrifter.</p>
               <div className="section-label">Ingredienser</div>
               <div className="card" style={{marginBottom:14, overflow:"hidden"}}>
@@ -825,16 +812,7 @@ function DayDetail({state, set, dayKey, flash}){
                 ))}
               </div>
 
-              {recipe.steps && recipe.steps.length>0 && (
-                <>
-                  <div className="section-label">Sådan gør du</div>
-                  <div className="card" style={{marginBottom:14, overflow:"hidden"}}>
-                    {recipe.steps.map((st,i)=>(
-                      <div className="step" key={i}><span className="num">{i+1}</span><span>{stepText(st,portionFactor(day))}</span></div>
-                    ))}
-                  </div>
-                </>
-              )}
+              <RecipeMethod key={recipe.id} recipe={library} factor={portionFactor(day)} save={patch=>editRecipe(set,recipe.id,patch)}/>
             </>
           )}
 
@@ -904,7 +882,7 @@ function RecipeCards({recipes, onChoose, missing}){
 }
 function RecipeLibrary({state, set, flash, onOpen}){
   const [query, setQuery] = useState("");
-  const [selectedId,choose]=useState(null), [cooking,cook]=useState(false);
+  const [selectedId,choose]=useState(null);
   const [favorites,onlyFavorites]=useState(false), [fromPantry,matchPantry]=useState(false),[wanted,pick]=useState([]);
   const selected=state.recipes.find(r=>r.id===selectedId);
   const available=state.pantry.filter(p=>!p.used);
@@ -914,7 +892,6 @@ function RecipeLibrary({state, set, flash, onOpen}){
   const filtered = state.recipes.filter(r=>!query.trim() || r.title.toLocaleLowerCase("da").includes(query.trim().toLocaleLowerCase("da")) || r.ingredients.some(i=>sameThing(i.name,query) || i.name.toLocaleLowerCase("da").includes(query.trim().toLocaleLowerCase("da"))));
   const visible=filtered.filter(r=>(!favorites || r.favorite) && (!fromPantry || wanted.every(name=>r.ingredients.some(i=>sameThing(name,i.name)))));
   if(fromPantry)visible.sort((a,b)=>missing(a).length-missing(b).length);
-  if(selected && cooking)return <Cook recipe={selected} onClose={()=>cook(false)} save={patch=>editRecipe(set,selected.id,patch)}/>;
   const useRecipe = ()=>{
     const current = state.days[dayKey];
     if(current.status!=="empty" && !confirm("Erstat måltidet på "+DAYS.find(d=>d.key===dayKey).label.toLowerCase()+"?")) return;
@@ -925,11 +902,10 @@ function RecipeLibrary({state, set, flash, onOpen}){
     <button className="btn ghost sm" onClick={()=>setSelected(null)}><IcBack/> Alle opskrifter</button>
     {selected.photo && <img className="hero-photo" src={selected.photo} alt=""/>}
     <div className="library-title"><h2>{selected.title||"Opskrift uden navn"}</h2>{(selected.servings||selected.duration) && <p className="hint">{[selected.duration,selected.servings].filter(Boolean).join(" · ")}</p>}</div>
-    <div className="controls"><button className="btn primary" onClick={()=>cook(true)}>Lav mad</button><button className="btn sm" aria-pressed={!!selected.favorite} onClick={()=>editRecipe(set,selected.id,{favorite:!selected.favorite})}>{selected.favorite?"★ Favorit":"☆ Favorit"}</button></div>
+    <div className="controls"><button className="btn sm" aria-pressed={!!selected.favorite} onClick={()=>editRecipe(set,selected.id,{favorite:!selected.favorite})}>{selected.favorite?"★ Favorit":"☆ Favorit"}</button></div>
     <div className="card" style={{padding:16}}><label className="lbl" htmlFor="recipe-day">Vælg dag</label><div className="row2"><select id="recipe-day" className="field" value={dayKey} onChange={e=>setDayKey(e.target.value)}>{DAYS.map(d=><option key={d.key} value={d.key}>{d.label}</option>)}</select><button className="btn primary" onClick={useRecipe}>Tilføj til ugen</button></div></div>
     <div className="section-label">Ingredienser</div><div className="card">{selected.ingredients.map((i,n)=><div className="ing" key={n}><span className="nm"><b className="amt">{i.amount} </b>{i.name}{i.preparation && <span className="ingredient-detail">{i.preparation}</span>}</span></div>)}</div>
-    {(selected.steps||[]).length>0 && <><div className="section-label">Sådan gør du</div><div className="card">{selected.steps.map((step,n)=><div className="step" key={n}><span className="num">{n+1}</span><span>{stepText(step)}</span></div>)}</div></>}
-    <label>Egne noter<textarea className="field" rows="2" value={selected.note||""} onChange={e=>editRecipe(set,selected.id,{note:e.target.value})}/></label>
+    <RecipeMethod key={selected.id} recipe={selected} save={patch=>editRecipe(set,selected.id,patch)}/>
     <button className="textbtn" onClick={()=>{if(confirm("Slet opskriften fra arkivet? Planlagte måltider bevares.")){set(s=>({...s,recipes:s.recipes.filter(r=>r.id!==selected.id)}));choose(null);}}}>Slet fra arkivet</button>
   </div>;
   return <div className="fade">
