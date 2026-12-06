@@ -200,7 +200,7 @@
   @media(min-width:650px){.content{padding:16px 32px 40px;}.header{padding-left:32px;padding-right:32px;}h2{font-size:36px;}.recipe-grid{grid-template-columns:1fr 1fr;}.nav{margin:0;border-radius:0;}.tab span{font-size:12px;}}
   @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;}}
 
-  .gear{margin-left:auto}.today{border-left:4px solid var(--green)}
+  .recipe-photo{width:48px;height:54px;object-fit:cover;border-radius:8px}.field[type=search]{position:sticky;top:0;z-index:1}.gear{margin-left:auto}.today{border-left:4px solid var(--green)}
   .d-name small,.recipe-card-copy small,.sources small{font:normal 13px "Hanken Grotesk",sans-serif;color:var(--muted)}
   .sources small,.recipe-card-copy small{display:block;margin-top:5px}
   .controls,.filters,.portion{display:flex;align-items:center;gap:10px}.controls{justify-content:space-between;margin:12px 0}
@@ -377,7 +377,7 @@ function archiveRecipe(state, recipe){
   const existing = copy.id ? state.recipes.find(r=>r.id===copy.id) : state.recipes.find(r=>recipeSignature(r)===recipeSignature(copy));
   copy.id = existing ? existing.id : (copy.id || "recipe-"+Date.now()+"-"+Math.random().toString(36).slice(2));
   copy.savedAt = existing ? existing.savedAt : (copy.savedAt || new Date().toISOString());
-  if(existing) { copy.note=existing.note; copy.favorite=existing.favorite; }
+  if(existing) { copy.note=existing.note; copy.favorite=existing.favorite; copy.photo=existing.photo; }
   state.recipes = [copy, ...state.recipes.filter(r=>r.id!==copy.id)];
   return copy;
 }
@@ -886,7 +886,7 @@ function DayDetail({state, set, dayKey, flash}){
 /* ---------- Saved recipes ---------- */
 function RecipeCards({recipes, onChoose, missing}){
   return <div className="recipe-grid">{recipes.map(r=><button className="recipe-card" key={r.id} onClick={()=>onChoose(r)}>
-    <span className="recipe-symbol"><IcBook/></span><span className="recipe-card-copy"><strong>{r.title||"Opskrift uden navn"}</strong><span>{r.duration || r.ingredients.length+" ingredienser"}{r.favorite?" · ★":""}</span>{missing && <small>{missing(r).length?"Mangler "+missing(r).join(", "):"Alt i forrådet"}</small>}</span><IcChev/>
+    {typeof r.photo==="string" && r.photo.startsWith("data:image/jpeg;base64,")?<img className="recipe-photo" alt="" src={r.photo}/>:<span className="recipe-symbol"><IcBook/></span>}<span className="recipe-card-copy"><strong>{r.title||"Opskrift uden navn"}</strong><span>{r.duration || r.ingredients.length+" ingredienser"}{r.favorite?" · ★":""}</span>{missing && <small>{missing(r).length?"Mangler "+missing(r).join(", "):"Alt i forrådet"}</small>}</span><IcChev/>
   </button>)}</div>;
 }
 function RecipeLibrary({state, set, flash, onOpen}){
@@ -915,6 +915,7 @@ function RecipeLibrary({state, set, flash, onOpen}){
     <div className="card" style={{padding:16}}><label className="lbl" htmlFor="recipe-day">Vælg dag</label><div className="row2"><select id="recipe-day" className="field" value={dayKey} onChange={e=>setDayKey(e.target.value)}>{DAYS.map(d=><option key={d.key} value={d.key}>{d.label}</option>)}</select><button className="btn primary" onClick={useRecipe}>Tilføj til ugen</button></div></div>
     <div className="section-label">Ingredienser</div><div className="card">{selected.ingredients.map((i,n)=><div className="ing" key={n}><span className="nm"><b className="amt">{i.amount} </b>{i.name}{i.preparation && <span className="ingredient-detail">{i.preparation}</span>}</span></div>)}</div>
     {(selected.steps||[]).length>0 && <><div className="section-label">Sådan gør du</div><div className="card">{selected.steps.map((step,n)=><div className="step" key={n}><span className="num">{n+1}</span><span>{stepText(step)}</span></div>)}</div></>}
+    <label className="textbtn">{selected.photo?"Skift billede":"Tilføj billede"}<input type="file" accept="image/*" hidden onChange={async e=>{const f=e.target.files[0];if(!f)return;try{const {data}=await fileToScaledJpeg(f,480,0.72);editRecipe(set,selected.id,{photo:"data:image/jpeg;base64,"+data});}catch{flash("Billedet kunne ikke læses");}}}/></label>
     <label>Egne noter<textarea className="field" rows="2" value={selected.note||""} onChange={e=>editRecipe(set,selected.id,{note:e.target.value})}/></label>
     <button className="textbtn" onClick={()=>{if(confirm("Slet opskriften fra arkivet? Planlagte måltider bevares.")){set(s=>({...s,recipes:s.recipes.filter(r=>r.id!==selected.id)}));choose(null);}}}>Slet fra arkivet</button>
   </div>;
